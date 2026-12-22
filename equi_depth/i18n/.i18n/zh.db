@@ -1,0 +1,42 @@
+$-58YvI9A9Jo7roUqLgHIng
+hgIxAWxBxG-xR3LXjLmnLg # 等深直方图
+ooP_fMPKYW8EBWSocBQL3w `equi_depth` 将数值样本压缩成有序的桶，用于估计单点密度、区间占比和合并分片统计。每个桶记录上界与计数，直方图单独保存最小值。
+j2HQ_m6Fpfg_tTbMnsoHnQ # 合并分片
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+R4xgnyHQ9gU91d7nY5eWxA use core::num::NonZeroUsize;
+_BBqJna03QnuePdBWuxWwA use equi_depth::{Error, Histogram};
+Hq9mIoCrZ-Mwb0NYJM-fCQ fn main() -> Result<(), Error> {
+WQmKMe95xKL1m0kDFGP3-g let limit = NonZeroUsize::new(4).unwrap();
+ZFkJtjla1xZF43xsIAio8Q let a = Histogram::from_sorted(&[1.0, 2.0, 3.0], limit);
+eJh9ORMOX9fP28DfAyCksA let b = Histogram::build(vec![4.0, 2.0, 2.0], limit);
+osLA4GFO1rFyBkznssG-pA let hist = a.merge(&b, limit)?;
+XTML7Gw4JNYYM_p2MvWmWw assert_eq!(hist.total(), 6);
+KGvRXUwT-PNqXhXKN5sKBA assert_eq!(hist.lower(), Some(1.0));
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+27DWy3IXG2-vv8iluHf0IQ # 选用接口
+jza1kjBU1hm_lCa6la4JhA `build` 接收未排序样本，去掉非有限值后就地排序。`from_sorted` 借用已升序排列的有限样本。相同上界会合并，实际桶数可能少于上限。
+hBnVLNNrBsToo4YArYdyBA `merge` 用两个游标按上界依次前进。桶内按均匀分布估算累计计数，再计算相邻差值。合并耗时随输入桶数线性增长，只分配结果空间。总数保持不变，重新分桶会损失精度，合并顺序可能影响分布。
+Uerv34aSVujyflGhKitUPQ `selectivity_eq` 二分定位数值所在的桶。单点桶只匹配该点，超出范围时沿用边缘桶的密度。`selectivity_range` 估计闭区间覆盖比例，缺失的一端表示无界。
+8bOYNtGYGlw_P06HbKlE1g 用 `lower()` 和 `bucket_li()` 读取最小值与桶。空直方图用 `Histogram::default()` 创建。恢复非空直方图时，`restore` 校验上界递增、计数为正且总量不溢出。
+@README.md/en/-58YvI9A9Jo7roUqLgHIng
+hgIxAWxBxG-xR3LXjLmnLg # Equi-depth histogram
+ooP_fMPKYW8EBWSocBQL3w `equi_depth` compresses numeric samples into ordered buckets for estimating single-point density, range proportions, and merged-shard statistics. Each bucket records its upper bound and count; the histogram stores the minimum value separately.
+j2HQ_m6Fpfg_tTbMnsoHnQ # Merging shards
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+R4xgnyHQ9gU91d7nY5eWxA use core::num::NonZeroUsize;
+_BBqJna03QnuePdBWuxWwA use equi_depth::{Error, Histogram};
+Hq9mIoCrZ-Mwb0NYJM-fCQ fn main() -> Result<(), Error> {
+WQmKMe95xKL1m0kDFGP3-g let limit = NonZeroUsize::new(4).unwrap();
+ZFkJtjla1xZF43xsIAio8Q let a = Histogram::from_sorted(&[1.0, 2.0, 3.0], limit);
+eJh9ORMOX9fP28DfAyCksA let b = Histogram::build(vec![4.0, 2.0, 2.0], limit);
+osLA4GFO1rFyBkznssG-pA let hist = a.merge(&b, limit)?;
+XTML7Gw4JNYYM_p2MvWmWw assert_eq!(hist.total(), 6);
+KGvRXUwT-PNqXhXKN5sKBA assert_eq!(hist.lower(), Some(1.0));
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+27DWy3IXG2-vv8iluHf0IQ # Choosing the interface
+jza1kjBU1hm_lCa6la4JhA `build` accepts unsorted samples, strips non-finite values, and sorts in place. `from_sorted` borrows an already ascending-sorted collection of finite samples. Identical upper bounds are merged; the actual bucket count may fall below the limit.
+hBnVLNNrBsToo4YArYdyBA `merge` advances two cursors sequentially by upper bound. Within a bucket it estimates the cumulative count under a uniform distribution, then computes adjacent differences. Merging time scales linearly with the number of input buckets; only the result space is allocated. The total count is preserved; re-bucketing loses precision, and merge order may affect the distribution.
+Uerv34aSVujyflGhKitUPQ `selectivity_eq` binary-searches for the bucket containing a value. A single-point bucket matches only that point; out-of-range values fall back to the edge bucket's density. `selectivity_range` estimates the coverage proportion of a closed interval; a missing end denotes an unbounded side.
+8bOYNtGYGlw_P06HbKlE1g Use `lower()` and `bucket_li()` to read the minimum value and buckets. Create an empty histogram with `Histogram::default()`. When restoring a non-empty histogram, `restore` validates that upper bounds are strictly increasing, counts are positive, and the total does not overflow.

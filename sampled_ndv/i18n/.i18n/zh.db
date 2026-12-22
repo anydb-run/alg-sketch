@@ -1,0 +1,42 @@
+$9x5Z409CjpdwHvxW9IPL3Q
+OzR0gjcnknDKPd_Soztenw # 流式去重计数
+HvWFptSXqv1J_33Zkk74AQ `sampled_ndv` 接收均匀分布的 64 位哈希，按容量上限保留样本。适合分片统计访客、索引键或事件种类。
+mam74TXYfvXwZ8xNmyZa9A # 用法
+JQvWI5E_yvP0pmJyelNFgA 两个分片有一部分相同的键。合并后，每个哈希只算一次。
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+YuQZihZOtAh8Cw_bAiON1g use sampled_ndv::Sketch;
+53yoarXKcgMFjPUtlkeeYw fn main() {
+jsQN_h8OUzlRAqVTHDsJHg let mut left = Sketch::<1024>::default();
+wYwK1jA4Jyw5kQ0mT1lR5g let mut right = Sketch::<1024>::default();
+ogsBhnMI0BObzBFvN3AASA for key in 0_u64..500 {
+XzmD1VjO_bP0RAM5usr0Sg left.insert(ihash::hash64(&key.to_le_bytes()));
+q-qzc0KvcNeGtz03gQsCCg for key in 250_u64..750 {
+vDK61ddJOwL3deHiqtL8hg right.insert(ihash::hash64(&key.to_le_bytes()));
+PzNE6jlTPEcP2v0vyFpxSw left.merge(&right);
+Ndxrj6vUh1uxu0eUQWMhuQ assert_eq!(left.ndv(), 750);
+j9puHgaNvpb1sY_XsgqlVw ```
+rbZIIXJ51DkHp136sVM44g # 精度与合并
+RDUWY-1Ngmn2sJVDPAZ6Zw 首次超过容量之前，结果等于不同哈希的数量。哈希碰撞会合并不同的键。超限后逐步提高低位连续零的要求，用保留数量乘以采样率的倒数估计基数。容量很小时样本可能为空，结果也可能为零。不要直接输入递增编号。
+3ZgcdqI5rlBDy0u037OrVw 分片共用相同的容量、键编码、哈希算法和种子。`merge` 取更严格的采样条件再去重。重复合并同一份样本不会重复计数。
+o--uX5NXJGiBeufVtXULuw 用 `mask()` 和 `sample()` 保存状态，迭代顺序不固定。`Sketch::restore` 拒绝不连续的低位掩码、重复哈希、未满足采样条件的哈希及超出容量的快照。调用方负责记录算法、种子和容量。
+@README.md/en/9x5Z409CjpdwHvxW9IPL3Q
+OzR0gjcnknDKPd_Soztenw # Streaming distinct counting
+HvWFptSXqv1J_33Zkk74AQ `sampled_ndv` accepts uniformly distributed 64-bit hashes and retains a sample up to the capacity limit. Suitable for sharded counting of visitors, index keys, or event types.
+mam74TXYfvXwZ8xNmyZa9A # Usage
+JQvWI5E_yvP0pmJyelNFgA Two shards share some keys. After merging, each hash is counted only once.
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+YuQZihZOtAh8Cw_bAiON1g use sampled_ndv::Sketch;
+53yoarXKcgMFjPUtlkeeYw fn main() {
+jsQN_h8OUzlRAqVTHDsJHg let mut left = Sketch::<1024>::default();
+wYwK1jA4Jyw5kQ0mT1lR5g let mut right = Sketch::<1024>::default();
+ogsBhnMI0BObzBFvN3AASA for key in 0_u64..500 {
+XzmD1VjO_bP0RAM5usr0Sg left.insert(ihash::hash64(&key.to_le_bytes()));
+q-qzc0KvcNeGtz03gQsCCg for key in 250_u64..750 {
+vDK61ddJOwL3deHiqtL8hg right.insert(ihash::hash64(&key.to_le_bytes()));
+PzNE6jlTPEcP2v0vyFpxSw left.merge(&right);
+Ndxrj6vUh1uxu0eUQWMhuQ assert_eq!(left.ndv(), 750);
+j9puHgaNvpb1sY_XsgqlVw ```
+rbZIIXJ51DkHp136sVM44g # Accuracy and merging
+RDUWY-1Ngmn2sJVDPAZ6Zw Before the capacity is first exceeded, the result equals the number of distinct hashes. Hash collisions merge distinct keys. After exceeding the limit, the requirement for consecutive trailing zeros is gradually raised, and the cardinality is estimated by multiplying the retained count by the reciprocal of the sampling rate. When the capacity is very small, the sample may be empty and the result may also be zero. Do not directly input sequential numbers.
+3ZgcdqI5rlBDy0u037OrVw Shards share the same capacity, key encoding, hash algorithm, and seed. `merge` adopts the stricter sampling condition before deduplicating. Repeatedly merging the same sample does not double-count.
+o--uX5NXJGiBeufVtXULuw Use `mask()` and `sample()` to save state; iteration order is not fixed. `Sketch::restore` rejects snapshots with non-contiguous low-bit masks, duplicate hashes, hashes that do not meet the sampling condition, or entries exceeding capacity. The caller is responsible for recording the algorithm, seed, and capacity.

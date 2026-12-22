@@ -1,0 +1,124 @@
+$SEwzutLFNqLPCrPN2iD1Bw
+xlf4MiXR_PBUj9DBWp0K2w # ultra_loglog
+9-n_eHR8nJAu-3Le_Z5SVw 支持 `no_std` 与 `alloc` 的 UltraLogLog 基数估计库，实现 Otmar Ertl 在 VLDB 2024 提出的 8 位寄存器编码与闭式 FGRA 估计器。
+iIPk5OX2LghEGyx-CoX_3g 使用 [fearless_simd](https://crates.io/crates/fearless_simd) 向量化加速寄存器合并，使用 [libm](https://crates.io/crates/libm) 提供无标准库数学计算，使用 [ihash](https://crates.io/crates/ihash) 提供默认字节哈希。
+hSPAURM6WzjoR7hZLeSyMA # 性能评测
+CD8o5t-hu4-sasSBUhL-9w 在 Apple Silicon 发布构建下运行基准评测的实测结果如下。
+U5xRUQ4cyHB4_TsJ4BjPqA 合并吞吐量（向量化与标量参考实现对比）：
+j6mliw_kp9TfzSBqRpxG1Q `p=10`（1024 字节寄存器）：向量化 `91.5 ns`（`11.19 GB/s`），标量 `941.9 ns`，加速 `10.30x`
+CgtYIkQTSPVILSPIM28OcQ `p=12`（4096 字节寄存器）：向量化 `370.9 ns`（`11.04 GB/s`），标量 `4150.9 ns`，加速 `11.19x`
+JgFzFxZFdEke_b97gWPZ2w `p=14`（16384 字节寄存器）：向量化 `1488.4 ns`（`11.01 GB/s`），标量 `26190.1 ns`，加速 `17.60x`
+LhzNi8erTX7q4LwQc0cl1g 单次与四路展开批量插入吞吐量（100 万次随机 64 位哈希）：
+5SzpFKeUsfzXcxwwTGC1nA `p=10`：单次 `1.75 ns/op`（`570.5 M/s`），批量 `1.59 ns/op`（`630.5 M/s`）
+gzd98k0o3SJX0Fgnw-J6RA `p=12`：单次 `2.32 ns/op`（`431.2 M/s`），批量 `2.16 ns/op`（`463.4 M/s`）
+wKyRQrrOhbcttQhuOV238Q `p=14`：单次 `3.79 ns/op`（`263.6 M/s`），批量 `3.44 ns/op`（`290.7 M/s`）
+YxgIt-VXHcih8CSGSXvCLA 精度评测（基数 `100000`，256 组独立试验）：
+x6osSrfxaH8T9Zb6_mYxtA `p=10`（内存 1024 字节）：平均偏差 `-0.034%`，实测相对标准误差 `2.304%`，理论值 `2.444%`，同内存 HyperLogLog 理论值 `3.250%`
+DrwStfn25PjVUUo7lZwnug `p=12`（内存 4096 字节）：平均偏差 `-0.162%`，实测相对标准误差 `1.200%`，理论值 `1.222%`，同内存 HyperLogLog 理论值 `1.625%`
+_GojbSemJblchqyzfyB9cg # 特性
+dd-ShuAqeprbDwQMeJsQCQ 精度参数范围限定为 `4..=20`，超出范围或精度不匹配时显式返回错误
+iV9Qu3Bv6Wjzk99IEtJ5jQ 单字节寄存器按 `(k << 2) | h` 编码，`0` 表示空槽位，高 6 位记录主秩，低 2 位记录次级历史位
+RcklKA-m6QOn6jyS-sWiug 插入与合并共用同一套寄存器转移规则，满足交换律、结合律与幂等律
+n-R4qSVk4pkv3y7D9cJ6lg 合并内核采用无分支向量指令实现，与标量参考实现逐字节等价
+CUnKaeO98Ahf6iqa_kPuGg 内置带魔数、版本、保留字段与寄存器合法性校验的序列化格式，支持零拷贝借用视图直接估算
+pc0WrRvWj5JjS4oDHwtCtg 纯安全 Rust 实现，零 `unsafe`
+d43qQInY_dId-WEfcYtS-g # 使用演示
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+xn12RBUWxmlykwb7fGFveA use ultra_loglog::{UltraLogLog, UltraLogLogRef};
+53yoarXKcgMFjPUtlkeeYw fn main() {
+IwaKs9Ggc12eSRMPujwB_A let mut left = UltraLogLog::new(12).expect("valid precision");
+Bl44HDO6NJW5nsb_MegR-Q let mut right = UltraLogLog::new(12).expect("valid precision");
+MosREtPEqsgkaHgFlUdQKg // 向两个独立草图写入有交集的键集合。
+61H-Lhe0aaRrv3emtCXQgg for id in 0..50_000u64 {
+OsIHrynBtMPnJJVLDnL3Qg let key = format!("user:{id}");
+KCfwufAUw5exAsRTZSyeAw left.add_key(key.as_bytes());
+-v7QX-mZDvk__JXryoGKww for id in 25_000..75_000u64 {
+OsIHrynBtMPnJJVLDnL3Qg let key = format!("user:{id}");
+STrnjbnuRLow16mN8R7CAg right.add_key(key.as_bytes());
+D8QRuuKPKZPs444PSXwR-A let est_left = left.estimate();
+zAsWNMVZLP-ZkrQA7QDXlA let est_right = right.estimate();
+xnD1PgOft6-SEbsTljeFCg // 使用向量化寄存器合并。
+TJCkT6u94zCuyJERd78EGg left.merge(&right).expect("matching precision");
+ID6NExip2Kbbd6_ZpJ315w let est_merged = left.estimate();
+6bnxAlpomvvrTJpBh2n8PA // 序列化并通过零拷贝借用视图校验与读取。
+OCktVNp8YX4QJrf8djsxJg let raw = left.to_bytes();
+TuYG4bRWeDXlHWF4SBLDpw let view = UltraLogLogRef::from_bytes(&raw).expect("valid bytes");
+P-7OTWK_-w6ThNEm09DP6A assert_eq!(view.precision(), left.precision());
+6CNvU-7UXDRijjWJ_RdpwA assert_eq!(view.as_bytes(), left.as_bytes());
+w6GTIAScVXgOIf5wn_ui1Q println!(
+9sWM5OfsOp-rv4Ow2ymkgw "p={} reg_bytes={} serialized_bytes={}",
+wROxNLrNzBRRLzGWChCIvw left.precision(),
+NN0XwqryarwBci5IFjZEUw left.len(),
+FkSePGpQDx7qI97P9TxJjg raw.len()
+w6GTIAScVXgOIf5wn_ui1Q println!(
+ucUt1aNTDi5o4SDJz42Aew "left={est_left:.1} (actual=50000) right={est_right:.1} (actual=50000) merged={est_merged:.1} (actual=75000)"
+j9puHgaNvpb1sY_XsgqlVw ```
+W5RoG9RiPq57Km0_NDO9cQ # 接口说明
+WzI2t0jMLgoOrgyZQzCmVQ `MIN_PRECISION`、`MAX_PRECISION`、`HEADER_LEN`：精度边界与序列化头部长度常量
+_yjXX-OnBPJRoWYeiJH9Lg `UltraLogLog`：可变基数估计草图，提供 `new`、`add_hash`、`add_key`、`add_hash_batch`、`merge`、`estimate`、`precision`、`len`、`is_empty`、`clear`、`as_bytes`、`to_bytes`、`from_bytes`、`as_ref`
+-B06Xi7dSclTjok2pSFR8w `UltraLogLogRef`：基于序列化字节的零拷贝只读视图，提供 `from_bytes`、`precision`、`estimate`、`as_bytes`、`is_empty`
+UhTolKR3lPX9P4UdUEztqg `merge_bytes`：基于向量指令的原地寄存器字节合并函数
+cRbR36O3H3b_AVu77snp2g `merge_bytes_scalar`、`merge_reg_scalar`：标量参考合并函数，用于等价校验与对比评测
+iBiWa-IY_HYPPRlnwmODJw `Error`：参数校验、合并与反序列化失败时返回的错误枚举，实现 `Display` 与 `core::error::Error`
+@README.md/en/SEwzutLFNqLPCrPN2iD1Bw
+xlf4MiXR_PBUj9DBWp0K2w # ultra_loglog
+9-n_eHR8nJAu-3Le_Z5SVw An UltraLogLog cardinality estimation library with `no_std` and `alloc` support, implementing the 8-bit register encoding and closed-form FGRA estimator proposed by Otmar Ertl at VLDB 2024.
+iIPk5OX2LghEGyx-CoX_3g Uses [fearless_simd](https://crates.io/crates/fearless_simd) for vectorized register merging, [libm](https://crates.io/crates/libm) for std-free math, and [ihash](https://crates.io/crates/ihash) for the default byte hash.
+hSPAURM6WzjoR7hZLeSyMA # Benchmarks
+CD8o5t-hu4-sasSBUhL-9w The following are measured results from benchmark runs in release builds on Apple Silicon.
+U5xRUQ4cyHB4_TsJ4BjPqA Merge throughput (vectorized vs. scalar reference):
+j6mliw_kp9TfzSBqRpxG1Q `p=10` (1024-byte register): vectorized `91.5 ns` (`11.19 GB/s`), scalar `941.9 ns`, speedup `10.30x`
+CgtYIkQTSPVILSPIM28OcQ `p=12` (4096-byte register): vectorized `370.9 ns` (`11.04 GB/s`), scalar `4150.9 ns`, speedup `11.19x`
+JgFzFxZFdEke_b97gWPZ2w `p=14` (16384-byte register): vectorized `1488.4 ns` (`11.01 GB/s`), scalar `26190.1 ns`, speedup `17.60x`
+LhzNi8erTX7q4LwQc0cl1g Single and 4-way unrolled batch insertion throughput (1M random 64-bit hashes):
+5SzpFKeUsfzXcxwwTGC1nA `p=10`: single `1.75 ns/op` (`570.5 M/s`), batch `1.59 ns/op` (`630.5 M/s`)
+gzd98k0o3SJX0Fgnw-J6RA `p=12`: single `2.32 ns/op` (`431.2 M/s`), batch `2.16 ns/op` (`463.4 M/s`)
+wKyRQrrOhbcttQhuOV238Q `p=14`: single `3.79 ns/op` (`263.6 M/s`), batch `3.44 ns/op` (`290.7 M/s`)
+YxgIt-VXHcih8CSGSXvCLA Accuracy (cardinality `100000`, 256 independent trials):
+x6osSrfxaH8T9Zb6_mYxtA `p=10` (1024 bytes): mean bias `-0.034%`, measured relative standard error `2.304%`, theoretical `2.444%`, same-size HyperLogLog theoretical `3.250%`
+DrwStfn25PjVUUo7lZwnug `p=12` (4096 bytes): mean bias `-0.162%`, measured relative standard error `1.200%`, theoretical `1.222%`, same-size HyperLogLog theoretical `1.625%`
+_GojbSemJblchqyzfyB9cg # Features
+dd-ShuAqeprbDwQMeJsQCQ Precision is constrained to `4..=20`; out-of-range values or precision mismatches explicitly return an error
+iV9Qu3Bv6Wjzk99IEtJ5jQ Each byte register is encoded as `(k << 2) | h`, where `0` denotes an empty slot, the high 6 bits record the primary rank, and the low 2 bits record secondary history
+RcklKA-m6QOn6jyS-sWiug Insertion and merging share the same register transition rules, satisfying commutativity, associativity, and idempotency
+n-R4qSVk4pkv3y7D9cJ6lg The merge kernel uses branchless vector instructions and is byte-for-byte equivalent to the scalar reference
+CUnKaeO98Ahf6iqa_kPuGg Built-in serialization format with magic number, version, reserved fields, and register validity checks; supports zero-copy borrowed views for direct estimation
+pc0WrRvWj5JjS4oDHwtCtg Purely safe Rust implementation with zero `unsafe`
+d43qQInY_dId-WEfcYtS-g # Usage
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+xn12RBUWxmlykwb7fGFveA use ultra_loglog::{UltraLogLog, UltraLogLogRef};
+53yoarXKcgMFjPUtlkeeYw fn main() {
+IwaKs9Ggc12eSRMPujwB_A let mut left = UltraLogLog::new(12).expect("valid precision");
+Bl44HDO6NJW5nsb_MegR-Q let mut right = UltraLogLog::new(12).expect("valid precision");
+MosREtPEqsgkaHgFlUdQKg // Write overlapping key sets into two independent sketches.
+61H-Lhe0aaRrv3emtCXQgg for id in 0..50_000u64 {
+OsIHrynBtMPnJJVLDnL3Qg let key = format!("user:{id}");
+KCfwufAUw5exAsRTZSyeAw left.add_key(key.as_bytes());
+-v7QX-mZDvk__JXryoGKww for id in 25_000..75_000u64 {
+OsIHrynBtMPnJJVLDnL3Qg let key = format!("user:{id}");
+STrnjbnuRLow16mN8R7CAg right.add_key(key.as_bytes());
+D8QRuuKPKZPs444PSXwR-A let est_left = left.estimate();
+zAsWNMVZLP-ZkrQA7QDXlA let est_right = right.estimate();
+xnD1PgOft6-SEbsTljeFCg // Merge registers using the vectorized kernel.
+TJCkT6u94zCuyJERd78EGg left.merge(&right).expect("matching precision");
+ID6NExip2Kbbd6_ZpJ315w let est_merged = left.estimate();
+6bnxAlpomvvrTJpBh2n8PA // Serialize and validate/read via a zero-copy borrowed view.
+OCktVNp8YX4QJrf8djsxJg let raw = left.to_bytes();
+TuYG4bRWeDXlHWF4SBLDpw let view = UltraLogLogRef::from_bytes(&raw).expect("valid bytes");
+P-7OTWK_-w6ThNEm09DP6A assert_eq!(view.precision(), left.precision());
+6CNvU-7UXDRijjWJ_RdpwA assert_eq!(view.as_bytes(), left.as_bytes());
+w6GTIAScVXgOIf5wn_ui1Q println!(
+9sWM5OfsOp-rv4Ow2ymkgw "p={} reg_bytes={} serialized_bytes={}",
+wROxNLrNzBRRLzGWChCIvw left.precision(),
+NN0XwqryarwBci5IFjZEUw left.len(),
+FkSePGpQDx7qI97P9TxJjg raw.len()
+w6GTIAScVXgOIf5wn_ui1Q println!(
+ucUt1aNTDi5o4SDJz42Aew "left={est_left:.1} (actual=50000) right={est_right:.1} (actual=50000) merged={est_merged:.1} (actual=75000)"
+j9puHgaNvpb1sY_XsgqlVw ```
+W5RoG9RiPq57Km0_NDO9cQ # API
+WzI2t0jMLgoOrgyZQzCmVQ `MIN_PRECISION`, `MAX_PRECISION`, `HEADER_LEN`: precision bounds and serialization header length constants
+_yjXX-OnBPJRoWYeiJH9Lg `UltraLogLog`: mutable cardinality sketch, providing `new`, `add_hash`, `add_key`, `add_hash_batch`, `merge`, `estimate`, `precision`, `len`, `is_empty`, `clear`, `as_bytes`, `to_bytes`, `from_bytes`, `as_ref`
+-B06Xi7dSclTjok2pSFR8w `UltraLogLogRef`: zero-copy read-only view over serialized bytes, providing `from_bytes`, `precision`, `estimate`, `as_bytes`, `is_empty`
+UhTolKR3lPX9P4UdUEztqg `merge_bytes`: in-place register byte merge based on vector instructions
+cRbR36O3H3b_AVu77snp2g `merge_bytes_scalar`, `merge_reg_scalar`: scalar reference merge functions for equivalence validation and comparative benchmarks
+iBiWa-IY_HYPPRlnwmODJw `Error`: error enum returned on parameter validation, merge, or deserialization failure; implements `Display` and `core::error::Error`

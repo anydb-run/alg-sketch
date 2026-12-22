@@ -1,0 +1,54 @@
+$ub6uRcwLvK6-GkoLJjmUbg
+KOPvpL69_Ahy8F5KboAgQg # 有序键直方图
+HkkCODmXIueh5IindyVcNQ `ord_histogram` 处理可排序的键。一次排序取得每个键的频次、原始位置与键序的相关系数，并支持按不同桶数建立直方图。适合字节串、整数与复合键。
+mam74TXYfvXwZ8xNmyZa9A # 用法
+iM8I1aYW0JUcOIn9J2eFUw 相同的键始终在同一个桶中。即使热点跨过目标分桶位置，也能完整保留其频次。
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+nSw0a2_7JpcPIFsYnAIvMg use std::{
+0k5MtZmq_lfJpksDDs5i8w num::NonZeroUsize,
+IfUpr_KS2oaTHtaGQT1UKQ ops::Bound::{Included, Unbounded},
+yBjwTYYBR42QNs0wn6vEmQ use ord_histogram::Ranked;
+53yoarXKcgMFjPUtlkeeYw fn main() {
+ZhBcN7pwe_kL3IirbxiT4Q let data = Ranked::new(vec![3, 1, 2, 2, 2]);
+xsAQ_dppkSTbjyRiQL-Cbg let hist = data.histogram(NonZeroUsize::new(2).unwrap());
+a8JyrnS91l7VXD8F3ROHyQ assert_eq!(hist.selectivity_eq(&2), 0.6);
+-UW10PE23CJ084FIP6Cg5Q assert_eq!(hist.selectivity_range(Included(&2), Unbounded), 0.8);
+SlA8uURnhc9QJCowBcn8Pg assert_eq!(data.into_counts(), [(1, 1), (2, 3), (3, 1)]);
+j9puHgaNvpb1sY_XsgqlVw ```
+F4_u7xtSU02QEU1jfskwxA # 估计方法
+sUTCeUjYowKLnE1oXHYc-w `Ranked::new` 按键排序，并列键取平均秩。在同一缓冲区压缩频次，按组累加协方差。空样本和常量的相关系数按约定取一。
+52emDmysCR0FlAwTEwMk0A `histogram` 根据剩余行数与桶数调整目标，每个桶至少保留一个不同的键。每个桶记录两端的键与频次、累计行数和桶内不同值数。
+Y1LT9ILk1DB2m_ld3ZXkng `selectivity_eq` 二分定位桶。桶端点的频次精确，桶间空隙返回零。桶内其他键使用去掉两个端点后的平均频次，可能高估不存在的键。
+RoiYJfInQ62fO_dS0QrwhQ `selectivity_range` 通过 `Bound` 区分开闭区间，两次二分即可求解。整桶与已知端点按实际行数计算。键只有顺序时无法推断桶内距离，单个未知边界取内部中间秩，两个不同边界同处一个桶内时按均匀位置的期望跨度估算。偏斜或窄区间应增加桶数，或保留精确计数。
+NgNqCohOyan8_t06NIt_Tw # 内存与复杂度
+N9lCI0brJzL5DYPIoJD2ZA 样本排序耗时 O(n log n)，排序后按不同键数线性分桶。直方图只复制边界键，查询耗时 O(log b)，其中 b 是桶数。`into_counts` 移交排序缓冲区。`retain_frequent` 先选择再排序，按频次降序、同频键升序保留前缀。两者均保留原容量，长期持有小结果时可按需缩容。
+ujAZMCJedAIjlGr9ECqW0w # 已聚合的频次
+q_Wt2iHnRG5WNVTV09Qfhw 已有按键严格递增的正整数频次时，用 `Histogram::from_counts` 直接构造直方图。耗时随不同键数线性增长，不会按权重展开。乱序、重复键、零权重或总数溢出均返回 `None`。
+D37t05ttINzV3WrdtDSSdA `compact_counts` 原地把相邻键的权重合并到组内最大键，适合限制范围统计的存储量。容量大于一时保留最小和最大键，总权重不变。返回值是本轮合并引入的最大累计行数误差。多次压缩需累计误差上界。压缩后的权重不能用作单键的精确频次。
+@README.md/en/ub6uRcwLvK6-GkoLJjmUbg
+KOPvpL69_Ahy8F5KboAgQg # Ordinal Key Histogram
+HkkCODmXIueh5IindyVcNQ `ord_histogram` handles orderable keys. A single sort yields the frequency, original position, and key-order correlation coefficient for each key, and supports building histograms with varying bucket counts. Suitable for byte strings, integers, and composite keys.
+mam74TXYfvXwZ8xNmyZa9A # Usage
+iM8I1aYW0JUcOIn9J2eFUw Identical keys always land in the same bucket. Even when a hotspot straddles a target bucket boundary, its full frequency is preserved.
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+nSw0a2_7JpcPIFsYnAIvMg use std::{
+0k5MtZmq_lfJpksDDs5i8w num::NonZeroUsize,
+IfUpr_KS2oaTHtaGQT1UKQ ops::Bound::{Included, Unbounded},
+yBjwTYYBR42QNs0wn6vEmQ use ord_histogram::Ranked;
+53yoarXKcgMFjPUtlkeeYw fn main() {
+ZhBcN7pwe_kL3IirbxiT4Q let data = Ranked::new(vec![3, 1, 2, 2, 2]);
+xsAQ_dppkSTbjyRiQL-Cbg let hist = data.histogram(NonZeroUsize::new(2).unwrap());
+a8JyrnS91l7VXD8F3ROHyQ assert_eq!(hist.selectivity_eq(&2), 0.6);
+-UW10PE23CJ084FIP6Cg5Q assert_eq!(hist.selectivity_range(Included(&2), Unbounded), 0.8);
+SlA8uURnhc9QJCowBcn8Pg assert_eq!(data.into_counts(), [(1, 1), (2, 3), (3, 1)]);
+j9puHgaNvpb1sY_XsgqlVw ```
+F4_u7xtSU02QEU1jfskwxA # Estimation Method
+sUTCeUjYowKLnE1oXHYc-w `Ranked::new` sorts by key, taking the average rank for ties. Frequencies are compressed in the same buffer, and covariance is accumulated per group. Correlation coefficients for empty samples and constants default to one by convention.
+52emDmysCR0FlAwTEwMk0A `histogram` adjusts the target based on remaining row count and bucket count; each bucket retains at least one distinct key. Each bucket records the boundary keys with their frequencies, cumulative row count, and the number of distinct values within the bucket.
+Y1LT9ILk1DB2m_ld3ZXkng `selectivity_eq` locates a bucket via binary search. Endpoint frequencies within a bucket are exact; gaps between buckets return zero. Other keys within a bucket use the mean frequency after excluding the two endpoints, which may overestimate selectivity for nonexistent keys.
+RoiYJfInQ62fO_dS0QrwhQ `selectivity_range` uses `Bound` to distinguish open and closed intervals; two binary searches suffice. Full buckets and known endpoints use actual row counts. When only key ordering is available, intra-bucket distance cannot be inferred: a single unknown boundary takes the internal mid-rank, and two distinct boundaries within the same bucket are estimated as the expected span under a uniform-position assumption. Skewed or narrow ranges warrant increasing the bucket count or retaining exact counts.
+NgNqCohOyan8_t06NIt_Tw # Memory & Complexity
+N9lCI0brJzL5DYPIoJD2ZA Sorting the sample takes O(n log n); post-sort bucketing is linear in the number of distinct keys. The histogram copies only boundary keys; queries take O(log b) where b is the bucket count. `into_counts` moves the sorted buffer. `retain_frequent` selects before sorting, keeping a prefix by descending frequency and ascending key on ties. Both preserve the original capacity; shrink on demand when retaining small results long-term.
+ujAZMCJedAIjlGr9ECqW0w # Aggregated frequencies
+q_Wt2iHnRG5WNVTV09Qfhw When strictly increasing keys already carry positive-integer frequencies, construct the histogram directly with `Histogram::from_counts`. Runtime grows linearly with the number of distinct keys and does not expand by weight. Out-of-order keys, duplicate keys, zero weights, or total-count overflow all return `None`.
+D37t05ttINzV3WrdtDSSdA `compact_counts` merges the weights of adjacent keys into the largest key in each group in place, suitable for limiting the storage used by range statistics. When capacity exceeds one, the smallest and largest keys are retained with the total weight unchanged. The return value is the maximum cumulative row-count error introduced by this round of merging. Multiple compaction passes require accumulating the error bound. Compacted weights must not be used as exact per-key frequencies.

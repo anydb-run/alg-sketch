@@ -1,0 +1,50 @@
+$fsPNcb-zDj7dv56bzigfnw
+dIh6lENMz4R3jp_WOVzTBg # 流式频次估计
+bsz_z2hHdXMNYCUgFeFO1w `freq_sketch` 用固定空间估计字节键出现次数。无需保存原始键，支持一次写入重复次数，也能合并同一配置下的不同分片。
+mam74TXYfvXwZ8xNmyZa9A # 用法
+_4UnK6weuFSjril_DXiAFw 示例统计两个分片中同一商品的出现次数。
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+wb8Dkwb_919XKmfxq7zxow use freq_sketch::Sketch;
+53yoarXKcgMFjPUtlkeeYw fn main() {
+BxidOJjG7gzOEelhcGpEmA let mut left = Sketch::<2048, 4>::default();
+Cb7ASbOMhl-j-Ps5GDE46w left.add(b"apple", 7);
+mai2a4QxWEGhEXs-8u-Qgw let mut right = Sketch::default();
+1EL--nOiq1sZFPxZOvb32A right.add(b"apple", 3);
+PzNE6jlTPEcP2v0vyFpxSw left.merge(&right);
+uXEJ7EtkdHKjODJ82uzu8A assert_eq!(left.total(), 10);
+cjtmaLm6s_Xakz-95dSmEw assert_eq!(left.estimate(b"apple"), 10);
+j9puHgaNvpb1sY_XsgqlVw ```
+lp3ZQ1nXQfTzPNe0HQf2Zg # 参数选择
+U35oaciXkMr42KA9c4s1mA `Sketch<W, D>` 由 D 行、每行 W 个无符号计数器组成，占用 4 × W × D 字节的计数空间。行宽必须为大于一的二次幂，行数必须为正。所有行索引合计最多使用 64 位，尺寸在编译期检查。
+s5Im2pv6QNNgTNhMyeEDLA `add` 和 `estimate` 对键只计算一次哈希。每行用互不重叠的位段选槽，查询取各行最小计数。散列碰撞可能使结果偏高。固定行数下，增加行宽通常能减少碰撞。
+eBeOmnYiDLvigU_zfGd7SQ `add_hash` 和 `estimate_hash` 复用已有的均匀哈希。连续编号不能直接用作哈希。所有分片、查询与更新都要使用相同的编码、哈希算法与种子。
+kntmSSHUsbTRw5AGHpaMVQ `merge` 按槽累加，分片中同一键的权重会相加。重复合并会重复计数。单槽达到 `u32::MAX` 后停止增长，超过该值的频次可能被低估。`total` 独立累计总权重，达到 `u64::MAX` 后停止增长。
+072_RVKaOHXpTbP6JCN-fw 更新和查询各访问 D 个槽位，合并遍历整张计数表。
+njEgPnAnNJlrAYnLIqadtw # 保存与恢复
+jz63NHu4KehASgJay2CoIw `write` 向字节缓冲追加总权重、计数宽度和分组计数。每八个槽用一个字节标出非零位置，仅写入非零值，整张表按最大值选择一至四字节的小端编码。
+l75t0SWI-Dyr4jA6BFoDnA `read` 读取一份完整快照并验证长度和每行权重。计数饱和后行和可以低于总权重。调用方负责记录快照边界，保持行数、行宽、键编码和哈希算法一致。恢复后仍可继续更新与合并。
+@README.md/en/fsPNcb-zDj7dv56bzigfnw
+dIh6lENMz4R3jp_WOVzTBg # Streaming Frequency Estimation
+bsz_z2hHdXMNYCUgFeFO1w `freq_sketch` estimates the occurrence count of byte keys in fixed space. It does not store raw keys, supports writing a duplicate count in a single call, and can merge different shards under the same configuration.
+mam74TXYfvXwZ8xNmyZa9A # Usage
+_4UnK6weuFSjril_DXiAFw The example counts the occurrences of the same product across two shards.
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+wb8Dkwb_919XKmfxq7zxow use freq_sketch::Sketch;
+53yoarXKcgMFjPUtlkeeYw fn main() {
+BxidOJjG7gzOEelhcGpEmA let mut left = Sketch::<2048, 4>::default();
+Cb7ASbOMhl-j-Ps5GDE46w left.add(b"apple", 7);
+mai2a4QxWEGhEXs-8u-Qgw let mut right = Sketch::default();
+1EL--nOiq1sZFPxZOvb32A right.add(b"apple", 3);
+PzNE6jlTPEcP2v0vyFpxSw left.merge(&right);
+uXEJ7EtkdHKjODJ82uzu8A assert_eq!(left.total(), 10);
+cjtmaLm6s_Xakz-95dSmEw assert_eq!(left.estimate(b"apple"), 10);
+j9puHgaNvpb1sY_XsgqlVw ```
+lp3ZQ1nXQfTzPNe0HQf2Zg # Parameter Selection
+U35oaciXkMr42KA9c4s1mA `Sketch<W, D>` consists of D rows, each with W unsigned counters, occupying 4 × W × D bytes of counter space. Row width must be a power of two greater than one; row count must be positive. All row indices together use at most 64 bits; sizes are checked at compile time.
+s5Im2pv6QNNgTNhMyeEDLA `add` and `estimate` hash the key only once. Each row selects slots using non-overlapping bit segments; a query takes the minimum count across all rows. Hash collisions may cause overestimation. With a fixed row count, increasing row width generally reduces collisions.
+eBeOmnYiDLvigU_zfGd7SQ `add_hash` and `estimate_hash` reuse an existing uniform hash. Sequential numbering cannot be used directly as a hash. All shards, queries, and updates must use the same encoding, hash algorithm, and seed.
+kntmSSHUsbTRw5AGHpaMVQ `merge` accumulates per slot; weights for the same key across shards are summed. Merging duplicates causes double counting. Once a slot reaches `u32::MAX`, it stops growing; frequencies exceeding that value may be underestimated. `total` independently accumulates total weight and stops growing at `u64::MAX`.
+072_RVKaOHXpTbP6JCN-fw Updates and queries each access D slots; merging traverses the entire counter table.
+njEgPnAnNJlrAYnLIqadtw # Save and Restore
+jz63NHu4KehASgJay2CoIw `write` appends the total weight, counter width, and grouped counters to a byte buffer. Every eight slots use one byte to mark nonzero positions; only nonzero values are written, and the entire table uses one- to four-byte little-endian encoding chosen according to the maximum value.
+l75t0SWI-Dyr4jA6BFoDnA `read` reads a complete snapshot and validates the length and each row's weight. Once counters saturate, row sums may fall below the total weight. The caller is responsible for recording the snapshot boundaries and keeping the row count, row width, key encoding, and hash algorithm consistent. After restoration, updates and merges can still continue.
