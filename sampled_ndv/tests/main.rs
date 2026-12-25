@@ -133,7 +133,13 @@ fn zero_threshold_edges_million_and_out_of_order_partial_merge() -> Result<(), E
   assert!(exact.sample().len() <= 1000);
 
   // 1_000_000 distinct keys across out-of-order and partially empty partitions.
-  let mut part = [S::default(), S::default(), S::default(), S::default(), S::default()];
+  let mut part = [
+    S::default(),
+    S::default(),
+    S::default(),
+    S::default(),
+    S::default(),
+  ];
   for v in 0_u64..1_000_000 {
     let idx = if v % 7 == 0 {
       0
