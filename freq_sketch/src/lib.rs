@@ -32,7 +32,7 @@ impl<const W: usize, const D: usize> Sketch<W, D> {
   /// key encoding and hash function identical for readers and writers.
   pub fn write(&self, out: &mut Vec<u8>) {
     out.extend_from_slice(&self.total.to_le_bytes());
-    let max = self.cell.iter().copied().max().unwrap();
+    let max = self.cell.iter().copied().max().unwrap_or(0);
     let width = (32 - max.leading_zeros()).div_ceil(8).max(1) as usize;
     out.push(width as u8);
     for chunk in self.cell.chunks(8) {
