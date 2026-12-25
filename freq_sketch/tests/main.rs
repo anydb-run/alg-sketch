@@ -81,3 +81,30 @@ fn portable_snapshot() {
   out.push(1);
   assert!(freq_sketch::Sketch::<2, 1>::read(&out).is_none());
 }
+
+#[test]
+fn thousand_consecutive_keys_and_empty_sketch() {
+  let empty = Sketch::<1024, 4>::default();
+  assert_eq!(empty.total(), 0);
+  assert_eq!(empty.estimate(b""), 0);
+  assert_eq!(empty.estimate(&0_u64.to_le_bytes()), 0);
+
+  let mut s = Sketch::<1024, 4>::default();
+  for i in 0_u64..1_000 {
+    s.add(&i.to_le_bytes(), 1);
+  }
+  assert_eq!(s.total(), 1_000);
+  let mut exact_one = 0usize;
+  for i in 0_u64..1_000 {
+    let est = s.estimate(&i.to_le_bytes());
+    assert!((1..=8).contains(&est), "key {i} unexpected estimate {est}");
+    if est == 1 {
+      exact_one += 1;
+    }
+  }
+  assert!(
+    exact_one >= 800,
+    "expected >= 800/1000 keys with exact freq=1, got {exact_one}"
+  );
+  assert!(s.estimate(&9_999_u64.to_le_bytes()) <= 8);
+}

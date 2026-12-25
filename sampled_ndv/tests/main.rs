@@ -102,3 +102,65 @@ fn partition_independent() -> Result<(), Error> {
   assert_eq!(union, whole);
   Ok(())
 }
+
+#[test]
+fn zero_threshold_edges_million_and_out_of_order_partial_merge() -> Result<(), Error> {
+  type S = Sketch<1000>;
+  // 0 distinct keys.
+  let empty = S::default();
+  assert_eq!(empty.ndv(), 0);
+  assert_eq!(empty.mask(), 0);
+  assert_eq!(empty.sample().len(), 0);
+
+  // CAP - 1 (999) and exact CAP (1000), including duplicates, stay exact without thinning.
+  let mut exact = S::default();
+  for v in 0_u64..999 {
+    exact.insert(ihash::hash64(&v.to_le_bytes()));
+  }
+  assert_eq!(exact.mask(), 0);
+  assert_eq!(exact.ndv(), 999);
+  for dup in 0_u64..500 {
+    exact.insert(ihash::hash64(&dup.to_le_bytes()));
+  }
+  assert_eq!(exact.ndv(), 999);
+  exact.insert(ihash::hash64(&999_u64.to_le_bytes()));
+  assert_eq!(exact.mask(), 0);
+  assert_eq!(exact.ndv(), 1000);
+
+  // CAP + 1 (1001) triggers thinning cleanly and bounds retained sample <= 1000.
+  exact.insert(ihash::hash64(&1000_u64.to_le_bytes()));
+  assert!(exact.mask() >= 1);
+  assert!(exact.sample().len() <= 1000);
+
+  // 1_000_000 distinct keys across out-of-order and partially empty partitions.
+  let mut part = [S::default(), S::default(), S::default(), S::default(), S::default()];
+  for v in 0_u64..1_000_000 {
+    let idx = if v % 7 == 0 {
+      0
+    } else if v % 3 == 0 {
+      2
+    } else {
+      4
+    };
+    part[idx].insert(ihash::hash64(&v.to_le_bytes()));
+  }
+  assert_eq!(part[1].ndv(), 0);
+  assert_eq!(part[3].ndv(), 0);
+
+  let mut forward = S::default();
+  for shard in &part {
+    forward.merge(shard);
+  }
+  let mut reverse = S::default();
+  for shard in part.iter().rev() {
+    reverse.merge(shard);
+  }
+  assert_eq!(forward, reverse);
+  assert!(forward.sample().len() <= 1000);
+  assert!(
+    forward.ndv().abs_diff(1_000_000) < 120_000,
+    "million ndv out of bound: {}",
+    forward.ndv()
+  );
+  Ok(())
+}
