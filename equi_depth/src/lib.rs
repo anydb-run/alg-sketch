@@ -138,6 +138,67 @@ impl Histogram {
     })
   }
 
+  /// Estimate point probability mass concentrated at `value` in a degenerate bucket.
+  ///
+  /// Returns `0.0` for points inside continuous buckets (`low < high`) or outside
+  /// the sampled domain.
+  pub fn point_mass(&self, value: f64) -> f64 {
+    if self.total == 0 || !value.is_finite() {
+      return 0.0;
+    }
+    let i = self.bucket_li.partition_point(|&(upper, _)| upper < value);
+    let Some(&(high, count)) = self.bucket_li.get(i) else {
+      return 0.0;
+    };
+    let low = if i == 0 {
+      self.lower
+    } else {
+      self.bucket_li[i - 1].0
+    };
+    if low == high && value == high {
+      count as f64 / self.total as f64
+    } else {
+      0.0
+    }
+  }
+
+  /// Estimate within-support probability density at `value` (`mass / width` for
+  /// continuous buckets, or point mass for degenerate `low == high` buckets).
+  ///
+  /// Returns `0.0` outside `[lower, max_upper]`.
+  pub fn density(&self, value: f64) -> f64 {
+    if self.total == 0 || !value.is_finite() {
+      return 0.0;
+    }
+    let Some(&(last_high, _)) = self.bucket_li.last() else {
+      return 0.0;
+    };
+    if value < self.lower || value > last_high {
+      return 0.0;
+    }
+    let i = self
+      .bucket_li
+      .partition_point(|&(upper, _)| upper < value)
+      .min(self.bucket_li.len() - 1);
+    let low = if i == 0 {
+      self.lower
+    } else {
+      self.bucket_li[i - 1].0
+    };
+    let (high, count) = self.bucket_li[i];
+    let mass = count as f64 / self.total as f64;
+    if low == high {
+      if value == high { mass } else { 0.0 }
+    } else {
+      let width = high - low;
+      if width.is_infinite() {
+        (mass * 0.5) / (high * 0.5 - low * 0.5)
+      } else {
+        mass / width
+      }
+    }
+  }
+
   /// Estimate point density, extrapolating the nearest nonzero-width
   /// edge bucket beyond the sample. A point mass matches only its value.
   pub fn selectivity_eq(&self, value: f64) -> f64 {
@@ -167,7 +228,7 @@ impl Histogram {
     }
   }
 
-  /// Estimate the fraction in a closed interval under a uniform within-bucket model.
+  /// Estimate the probability mass in a closed interval under a uniform within-bucket model.
   pub fn selectivity_range(&self, low: Option<f64>, high: Option<f64>) -> f64 {
     let low = low.unwrap_or(f64::NEG_INFINITY);
     let high = high.unwrap_or(f64::INFINITY);
@@ -175,7 +236,7 @@ impl Histogram {
       return 0.0;
     }
     if low == high {
-      return self.selectivity_eq(low);
+      return self.point_mass(low);
     }
     let mut hit = 0.;
     let i = self.bucket_li.partition_point(|&(upper, _)| upper < low);

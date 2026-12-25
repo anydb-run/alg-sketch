@@ -118,3 +118,57 @@ fn floor_partition_equivalence() {
     }
   }
 }
+
+#[test]
+fn sub_unit_range_preserves_monotonicity_and_zero_point_mass() -> Result<(), Error> {
+  // Single continuous bucket [0.0, 0.5] of width 0.5 < 1.0.
+  let narrow = Histogram::restore(0.0, vec![(0.5, 10)])?;
+  let point = narrow.selectivity_range(Some(0.2), Some(0.2));
+  let span = narrow.selectivity_range(Some(0.2), Some(0.201));
+  assert_eq!(point, 0.0);
+  assert!((span - 0.002).abs() < 1e-12);
+  assert!(point <= span);
+
+  // Mixed degenerate point mass [1.0, 1.0] plus sub-unit continuous buckets.
+  let mixed = Histogram::restore(1.0, vec![(1.0, 2), (1.4, 4), (2.0, 4)])?;
+  assert_eq!(mixed.point_mass(1.0), 0.2);
+  assert_eq!(mixed.selectivity_range(Some(1.0), Some(1.0)), 0.2);
+  assert_eq!(mixed.selectivity_range(Some(1.2), Some(1.2)), 0.0);
+  assert_eq!(mixed.selectivity_range(Some(0.5), Some(0.5)), 0.0);
+  assert_eq!(mixed.selectivity_range(Some(2.5), Some(2.5)), 0.0);
+
+  let pts = [0.5, 1.0, 1.1, 1.2, 1.4, 1.7, 2.0, 2.5];
+  for (ia, &a) in pts.iter().enumerate() {
+    for &d in &pts[ia..] {
+      let outer = mixed.selectivity_range(Some(a), Some(d));
+      assert!((0.0..=1.0).contains(&outer));
+      for (ib, &b) in pts.iter().enumerate() {
+        if b < a || b > d {
+          continue;
+        }
+        for &c in &pts[ib..] {
+          if c > d {
+            continue;
+          }
+          let inner = mixed.selectivity_range(Some(b), Some(c));
+          assert!(
+            inner <= outer + 1e-12,
+            "[{b}, {c}]={inner} exceeded [{a}, {d}]={outer}"
+          );
+        }
+      }
+    }
+  }
+  Ok(())
+}
+
+#[test]
+fn density_unclamped_and_zero_outside_support() -> Result<(), Error> {
+  let narrow = Histogram::restore(0.0, vec![(0.5, 10)])?;
+  assert!((narrow.density(0.2) - 2.0).abs() < 1e-12);
+  assert_eq!(narrow.density(-0.1), 0.0);
+  assert_eq!(narrow.density(0.6), 0.0);
+  assert_eq!(narrow.density(1e9), 0.0);
+  assert_eq!(narrow.density(f64::NAN), 0.0);
+  Ok(())
+}
